@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Job Market Analyzer – Poland</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; color: #333; }
+
+        header {
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            color: white;
+            padding: 30px 40px;
+        }
+        header h1 { font-size: 2rem; }
+        header p { color: #aaa; margin-top: 5px; }
+
+        .container { max-width: 1200px; margin: 0 auto; padding: 30px 20px; }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+        }
+        .stat-card .number { font-size: 2.5rem; font-weight: 700; color: #4f46e5; }
+        .stat-card .label { color: #888; margin-top: 5px; font-size: 0.9rem; }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+        }
+        .card h2 { font-size: 1.1rem; margin-bottom: 20px; color: #444; }
+
+        .filters {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .filters select, .filters input {
+            padding: 10px 15px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            outline: none;
+        }
+        .filters button {
+            padding: 10px 25px;
+            background: #4f46e5;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.95rem;
+        }
+        .filters button:hover { background: #4338ca; }
+
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #f8f9fa; padding: 12px 15px; text-align: left; font-size: 0.85rem; color: #666; border-bottom: 2px solid #eee; }
+        td { padding: 12px 15px; border-bottom: 1px solid #f0f0f0; font-size: 0.9rem; }
+        tr:hover { background: #fafafa; }
+
+        .badge {
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            background: #e0e7ff;
+            color: #4f46e5;
+        }
+
+        .loading { text-align: center; padding: 40px; color: #888; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>📊 Job Market Analyzer</h1>
+    <p>Data & Analytics job offers in Poland — powered by JustJoin.it</p>
+</header>
+
+<div class="container">
+
+    <!-- Stats -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="number" id="totalJobs">—</div>
+            <div class="label">Total Job Offers</div>
+        </div>
+        <div class="stat-card">
+            <div class="number" id="totalCities">—</div>
+            <div class="label">Cities</div>
+        </div>
+        <div class="stat-card">
+            <div class="number" id="topCity">—</div>
+            <div class="label">Most Active City</div>
+        </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="charts-grid">
+        <div class="card">
+            <h2>🏙️ Jobs by City</h2>
+            <canvas id="cityChart"></canvas>
+        </div>
+        <div class="card">
+            <h2>💼 Top Job Titles</h2>
+            <canvas id="titlesChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Jobs Table -->
+    <div class="card">
+        <h2>🔍 Browse Job Offers</h2>
+
+        <div class="filters">
+            <select id="cityFilter">
+                <option value="">All cities</option>
+            </select>
+            <button onclick="loadJobs()">Search</button>
+        </div>
+
+        <div id="jobsContainer">
+            <div class="loading">Loading jobs...</div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+const API = "http://127.0.0.1:8080";
+
+// Load stats and charts
+async function loadStats() {
+    const res = await fetch(`${API}/stats`);
+    const data = await res.json();
+
+    document.getElementById("totalJobs").textContent = data.total_jobs;
+    document.getElementById("totalCities").textContent = data.by_city.length;
+    document.getElementById("topCity").textContent = data.by_city[0]?.city || "—";
+
+    // Populate city filter
+    const cityFilter = document.getElementById("cityFilter");
+    data.by_city.forEach(c => {
+        const option = document.createElement("option");
+        option.value = c.city;
+        option.textContent = `${c.city} (${c.count})`;
+        cityFilter.appendChild(option);
+    });
+
+    // Chart: Jobs by City (top 7)
+    const top7 = data.by_city.slice(0, 7);
+    new Chart(document.getElementById("cityChart"), {
+        type: "bar",
+        data: {
+            labels: top7.map(c => c.city),
+            datasets: [{
+                label: "Job offers",
+                data: top7.map(c => c.count),
+                backgroundColor: "#4f46e5",
+                borderRadius: 6,
+            }]
+        },
+        options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+    });
+
+    // Chart: Top Titles (top 8)
+    const top8 = data.top_titles.slice(0, 8);
+    new Chart(document.getElementById("titlesChart"), {
+        type: "doughnut",
+        data: {
+            labels: top8.map(t => t.title),
+            datasets: [{
+                data: top8.map(t => t.count),
+                backgroundColor: ["#4f46e5","#7c3aed","#2563eb","#0891b2","#059669","#d97706","#dc2626","#db2777"],
+            }]
+        },
+        options: { plugins: { legend: { position: "bottom", labels: { font: { size: 11 } } } } }
+    });
+}
+
+// Load jobs table
+async function loadJobs() {
+    const city = document.getElementById("cityFilter").value;
+    let url = `${API}/jobs?limit=50`;
+    if (city) url += `&city=${encodeURIComponent(city)}`;
+
+    const res = await fetch(url);
+    const data = await res.json();
+
+    const container = document.getElementById("jobsContainer");
+
+    if (!data.jobs.length) {
+        container.innerHTML = "<div class='loading'>No jobs found.</div>";
+        return;
+    }
+
+    container.innerHTML = `
+        <table>
+            <thead>
+                <tr>
+                    <th>Title</th>
+                    <th>City</th>
+                    <th>Salary</th>
+                    <th>Source</th>
+                    <th>Link</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${data.jobs.map(job => `
+                    <tr>
+                        <td>${job.title || "—"}</td>
+                        <td><span class="badge">${job.city || "N/A"}</span></td>
+                        <td>${job.salary || "—"}</td>
+                        <td>${job.source || "—"}</td>
+                        <td><a href="${job.url}" target="_blank">View →</a></td>
+                    </tr>
+                `).join("")}
+            </tbody>
+        </table>
+        <p style="margin-top:15px; color:#888; font-size:0.85rem;">Showing ${data.jobs.length} of ${data.total} results</p>
+    `;
+}
+
+// Init
+loadStats();
+loadJobs();
+</script>
+
+</body>
+</html>

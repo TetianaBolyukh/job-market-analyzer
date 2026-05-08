@@ -1,0 +1,87 @@
+from fastapi import FastAPI, Query
+from fastapi.middleware.cors import CORSMiddleware
+import psycopg2
+import psycopg2.extras
+
+app = FastAPI(title="Job Market API")
+
+# Дозволяємо запити з фронтенду
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+def get_db():
+    return psycopg2.connect(
+        host="localhost",
+        port=5432,
+        database="jobmarket",
+        user="admin",
+        password="password123"
+    )
+
+@app.get("/")
+def root():
+    return {"message": "Job Market API is running!"}
+
+@app.get("/jobs")
+def get_jobs(
+    city: str = Query(None, description="Filter by city"),
+    limit: int = Query(50, description="Number of results")
+):
+    conn = get_db()
+    cursor = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+
+    if city:
+        cursor.execute(
+            "SELECT * FROM jobs WHERE LOWER(city) = LOWER(%s) LIMIT %s",
+            (city, limit)
+        )
+    else:
+        cursor.execute("SELECT * FROM jobs LIMIT %s", (limit,))
+
+    jobs = cursor.fetchall()
+    cursor.close()
+    conn.close()
+
+    return {"total": len(jobs), "jobs": [dict(j) for j in jobs]}
+
+@app.get("/stats")
+def get_stats():
+    conn = get_db()
+    cursor = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+
+    # Кількість вакансій по містах
+    cursor.execute("""
+        SELECT city, COUNT(*) as count
+        FROM jobs
+        WHERE city != 'N/A'
+        GROUP BY city
+        ORDER BY count DESC
+    """)
+    by_city = cursor.fetchall()
+
+    # Топ посад
+    cursor.execute("""
+        SELECT title, COUNT(*) as count
+        FROM jobs
+        GROUP BY title
+        ORDER BY count DESC
+        LIMIT 10
+    """)
+    top_titles = cursor.fetchall()
+
+    # Загальна кількість
+    cursor.execute("SELECT COUNT(*) as total FROM jobs")
+    total = cursor.fetchone()
+
+    cursor.close()
+    conn.close()
+
+    return {
+        "total_jobs": total["total"],
+        "by_city": [dict(r) for r in by_city],
+        "top_titles": [dict(r) for r in top_titles],
+    }
