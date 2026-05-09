@@ -85,3 +85,29 @@ def get_stats():
         "by_city": [dict(r) for r in by_city],
         "top_titles": [dict(r) for r in top_titles],
     }
+
+@app.get("/salary-by-city")
+def salary_by_city():
+    conn = get_db()
+    cursor = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+
+    cursor.execute("""
+        SELECT 
+            city,
+            COUNT(*) as job_count,
+            ROUND(AVG(salary_avg)) as avg_salary,
+            ROUND(MIN(salary_from)) as min_salary,
+            ROUND(MAX(salary_to)) as max_salary
+        FROM jobs
+        WHERE salary_avg IS NOT NULL
+            AND city != 'N/A'
+            AND city != 'Remote'
+        GROUP BY city
+        ORDER BY avg_salary DESC
+    """)
+
+    results = cursor.fetchall()
+    cursor.close()
+    conn.close()
+
+    return {"salary_by_city": [dict(r) for r in results]}

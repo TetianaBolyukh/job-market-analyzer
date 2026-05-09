@@ -40,7 +40,7 @@
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 20px;
-            margin-bottom: 30px;
+            margin-bottom: 20px;
         }
 
         .card {
@@ -48,8 +48,16 @@
             border-radius: 12px;
             padding: 25px;
             box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+            margin-bottom: 20px;
+            min-width: 0;
+            overflow: hidden;
         }
         .card h2 { font-size: 1.1rem; margin-bottom: 20px; color: #444; }
+
+        canvas {
+            max-width: 100% !important;
+            height: auto !important;
+        }
 
         .filters {
             display: flex;
@@ -75,7 +83,13 @@
         }
         .filters button:hover { background: #4338ca; }
 
-        table { width: 100%; border-collapse: collapse; }
+        .table-wrapper {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        table { width: 100%; border-collapse: collapse; min-width: 600px; }
         th { background: #f8f9fa; padding: 12px 15px; text-align: left; font-size: 0.85rem; color: #666; border-bottom: 2px solid #eee; }
         td { padding: 12px 15px; border-bottom: 1px solid #f0f0f0; font-size: 0.9rem; }
         tr:hover { background: #fafafa; }
@@ -89,6 +103,13 @@
         }
 
         .loading { text-align: center; padding: 40px; color: #888; }
+
+        @media (max-width: 768px) {
+            .charts-grid { grid-template-columns: 1fr; }
+            .stats-grid { grid-template-columns: 1fr; }
+            header { padding: 20px; }
+            header h1 { font-size: 1.4rem; }
+        }
     </style>
 </head>
 <body>
@@ -100,7 +121,6 @@
 
 <div class="container">
 
-    <!-- Stats -->
     <div class="stats-grid">
         <div class="stat-card">
             <div class="number" id="totalJobs">—</div>
@@ -116,7 +136,11 @@
         </div>
     </div>
 
-    <!-- Charts -->
+    <div class="card">
+        <h2>💰 Average Monthly Salary by City (PLN)</h2>
+        <canvas id="salaryChart"></canvas>
+    </div>
+
     <div class="charts-grid">
         <div class="card">
             <h2>🏙️ Jobs by City</h2>
@@ -128,17 +152,14 @@
         </div>
     </div>
 
-    <!-- Jobs Table -->
     <div class="card">
         <h2>🔍 Browse Job Offers</h2>
-
         <div class="filters">
             <select id="cityFilter">
                 <option value="">All cities</option>
             </select>
             <button onclick="loadJobs()">Search</button>
         </div>
-
         <div id="jobsContainer">
             <div class="loading">Loading jobs...</div>
         </div>
@@ -147,103 +168,153 @@
 </div>
 
 <script>
-const API = "http://127.0.0.1:8080";
+const API = "http://127.0.0.1:8082";
 
-// Load stats and charts
 async function loadStats() {
-    const res = await fetch(`${API}/stats`);
-    const data = await res.json();
+    try {
+        const res = await fetch(`${API}/stats`);
+        const data = await res.json();
 
-    document.getElementById("totalJobs").textContent = data.total_jobs;
-    document.getElementById("totalCities").textContent = data.by_city.length;
-    document.getElementById("topCity").textContent = data.by_city[0]?.city || "—";
+        document.getElementById("totalJobs").textContent = data.total_jobs;
+        document.getElementById("totalCities").textContent = data.by_city.length;
+        document.getElementById("topCity").textContent = data.by_city[0]?.city || "—";
 
-    // Populate city filter
-    const cityFilter = document.getElementById("cityFilter");
-    data.by_city.forEach(c => {
-        const option = document.createElement("option");
-        option.value = c.city;
-        option.textContent = `${c.city} (${c.count})`;
-        cityFilter.appendChild(option);
-    });
+        const cityFilter = document.getElementById("cityFilter");
+        data.by_city.forEach(c => {
+            const option = document.createElement("option");
+            option.value = c.city;
+            option.textContent = `${c.city} (${c.count})`;
+            cityFilter.appendChild(option);
+        });
 
-    // Chart: Jobs by City (top 7)
-    const top7 = data.by_city.slice(0, 7);
-    new Chart(document.getElementById("cityChart"), {
-        type: "bar",
-        data: {
-            labels: top7.map(c => c.city),
-            datasets: [{
-                label: "Job offers",
-                data: top7.map(c => c.count),
-                backgroundColor: "#4f46e5",
-                borderRadius: 6,
-            }]
-        },
-        options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
-    });
+        const top7 = data.by_city.slice(0, 7);
+        new Chart(document.getElementById("cityChart"), {
+            type: "bar",
+            data: {
+                labels: top7.map(c => c.city),
+                datasets: [{
+                    label: "Job offers",
+                    data: top7.map(c => c.count),
+                    backgroundColor: "#4f46e5",
+                    borderRadius: 6,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true } }
+            }
+        });
 
-    // Chart: Top Titles (top 8)
-    const top8 = data.top_titles.slice(0, 8);
-    new Chart(document.getElementById("titlesChart"), {
-        type: "doughnut",
-        data: {
-            labels: top8.map(t => t.title),
-            datasets: [{
-                data: top8.map(t => t.count),
-                backgroundColor: ["#4f46e5","#7c3aed","#2563eb","#0891b2","#059669","#d97706","#dc2626","#db2777"],
-            }]
-        },
-        options: { plugins: { legend: { position: "bottom", labels: { font: { size: 11 } } } } }
-    });
-}
+        const top8 = data.top_titles.slice(0, 8);
+        new Chart(document.getElementById("titlesChart"), {
+            type: "doughnut",
+            data: {
+                labels: top8.map(t => t.title),
+                datasets: [{
+                    data: top8.map(t => t.count),
+                    backgroundColor: ["#4f46e5","#7c3aed","#2563eb","#0891b2","#059669","#d97706","#dc2626","#db2777"],
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: { legend: { position: "bottom", labels: { font: { size: 11 } } } }
+            }
+        });
 
-// Load jobs table
-async function loadJobs() {
-    const city = document.getElementById("cityFilter").value;
-    let url = `${API}/jobs?limit=50`;
-    if (city) url += `&city=${encodeURIComponent(city)}`;
-
-    const res = await fetch(url);
-    const data = await res.json();
-
-    const container = document.getElementById("jobsContainer");
-
-    if (!data.jobs.length) {
-        container.innerHTML = "<div class='loading'>No jobs found.</div>";
-        return;
+    } catch(e) {
+        console.error("Error loading stats:", e);
     }
-
-    container.innerHTML = `
-        <table>
-            <thead>
-                <tr>
-                    <th>Title</th>
-                    <th>City</th>
-                    <th>Salary</th>
-                    <th>Source</th>
-                    <th>Link</th>
-                </tr>
-            </thead>
-            <tbody>
-                ${data.jobs.map(job => `
-                    <tr>
-                        <td>${job.title || "—"}</td>
-                        <td><span class="badge">${job.city || "N/A"}</span></td>
-                        <td>${job.salary || "—"}</td>
-                        <td>${job.source || "—"}</td>
-                        <td><a href="${job.url}" target="_blank">View →</a></td>
-                    </tr>
-                `).join("")}
-            </tbody>
-        </table>
-        <p style="margin-top:15px; color:#888; font-size:0.85rem;">Showing ${data.jobs.length} of ${data.total} results</p>
-    `;
 }
 
-// Init
+async function loadSalaryByCity() {
+    try {
+        const res = await fetch(`${API}/salary-by-city`);
+        const data = await res.json();
+        const cities = data.salary_by_city;
+
+        new Chart(document.getElementById("salaryChart"), {
+            type: "bar",
+            data: {
+                labels: cities.map(c => `${c.city} (${c.job_count} jobs)`),
+                datasets: [{
+                    label: "Average Salary (PLN/month)",
+                    data: cities.map(c => c.avg_salary),
+                    backgroundColor: ["#4f46e5","#7c3aed","#2563eb","#0891b2","#059669","#d97706"],
+                    borderRadius: 8,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: { callback: value => value.toLocaleString() + " PLN" }
+                    }
+                }
+            }
+        });
+    } catch(e) {
+        console.error("Error loading salary data:", e);
+    }
+}
+
+async function loadJobs() {
+    try {
+        const city = document.getElementById("cityFilter").value;
+        let url = `${API}/jobs?limit=50`;
+        if (city) url += `&city=${encodeURIComponent(city)}`;
+
+        const res = await fetch(url);
+        const data = await res.json();
+        const container = document.getElementById("jobsContainer");
+
+        if (!data.jobs.length) {
+            container.innerHTML = "<div class='loading'>No jobs found.</div>";
+            return;
+        }
+
+        container.innerHTML = `
+            <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>City</th>
+                        <th>Salary</th>
+                        <th>Source</th>
+                        <th>Link</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${data.jobs.map(job => `
+                        <tr>
+                            <td>${job.title || "—"}</td>
+                            <td><span class="badge">${job.city || "N/A"}</span></td>
+                            <td>${job.salary || "—"}</td>
+                            <td>${job.source || "—"}</td>
+                            <td><a href="${job.url}" target="_blank">View →</a></td>
+                        </tr>
+                    `).join("")}
+                </tbody>
+            </table>
+            </div>
+            <p style="margin-top:15px; color:#888; font-size:0.85rem;">
+                Showing ${data.jobs.length} of ${data.total} results
+            </p>
+        `;
+    } catch(e) {
+        console.error("Error loading jobs:", e);
+    }
+}
+
 loadStats();
 loadJobs();
+loadSalaryByCity();
 </script>
 
 </body>
