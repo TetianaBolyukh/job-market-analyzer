@@ -36,11 +36,14 @@ def get_jobs(
 
     if city:
         cursor.execute(
-            "SELECT * FROM jobs WHERE LOWER(city) = LOWER(%s) LIMIT %s",
+            """SELECT * FROM jobs WHERE LOWER(city) = LOWER(%s) AND created_at >= NOW() - INTERVAL '30 days' LIMIT %s""",
             (city, limit)
         )
     else:
-        cursor.execute("SELECT * FROM jobs LIMIT %s", (limit,))
+        cursor.execute(
+            """SELECT * FROM jobs WHERE created_at >= NOW() - INTERVAL '30 days' LIMIT %s""", 
+            (limit,)
+        )
 
     jobs = cursor.fetchall()
     cursor.close()
@@ -58,6 +61,7 @@ def get_stats():
         SELECT city, COUNT(*) as count
         FROM jobs
         WHERE city != 'N/A'
+        AND created_at >= NOW() - INTERVAL '30 days'
         GROUP BY city
         ORDER BY count DESC
     """)
@@ -67,6 +71,7 @@ def get_stats():
     cursor.execute("""
         SELECT title, COUNT(*) as count
         FROM jobs
+        WHERE created_at >= NOW() - INTERVAL '30 days'
         GROUP BY title
         ORDER BY count DESC
         LIMIT 10
@@ -74,7 +79,11 @@ def get_stats():
     top_titles = cursor.fetchall()
 
     # Загальна кількість
-    cursor.execute("SELECT COUNT(*) as total FROM jobs")
+    cursor.execute("""
+        SELECT COUNT(*) as total 
+        FROM jobs
+        WHERE created_at >= NOW() - INTERVAL '30 days'
+    """)
     total = cursor.fetchone()
 
     cursor.close()
@@ -102,6 +111,7 @@ def salary_by_city():
         WHERE salary_avg IS NOT NULL
             AND city != 'N/A'
             AND city != 'Remote'
+            AND created_at >= NOW() - INTERVAL '30 days'
         GROUP BY city
         ORDER BY avg_salary DESC
     """)
