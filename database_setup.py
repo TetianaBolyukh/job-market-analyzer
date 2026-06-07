@@ -1,6 +1,5 @@
 import psycopg2
 
-# Підключення до PostgreSQL
 conn = psycopg2.connect(
     host="localhost",
     port=5432,
@@ -11,7 +10,6 @@ conn = psycopg2.connect(
 
 cursor = conn.cursor()
 
-# Створити таблицю
 cursor.execute("""
     CREATE TABLE IF NOT EXISTS jobs (
         id SERIAL PRIMARY KEY,

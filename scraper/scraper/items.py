@@ -8,9 +8,9 @@ import scrapy
 class JobItem(scrapy.Item):
     title = scrapy.Field()
     city = scrapy.Field()
-    salary_raw = scrapy.Field()    # Оригінальна зарплата "100-130 PLN/h"
-    salary_from = scrapy.Field()   # Від (місячна)
-    salary_to = scrapy.Field()     # До (місячна)
-    salary_avg = scrapy.Field()    # Середня (місячна)
+    salary_raw = scrapy.Field()    
+    salary_from = scrapy.Field()   
+    salary_to = scrapy.Field()    
+    salary_avg = scrapy.Field()    
     url = scrapy.Field()
     source = scrapy.Field()

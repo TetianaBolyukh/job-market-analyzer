@@ -67,7 +67,6 @@ class JustjoinSpider(scrapy.Spider):
                     except:
                         continue
 
-                    # Фільтр по ключових словах
                     keywords = [
                         "data analyst", "analityk", "analityczka",
                         "business intelligence", "bi developer",
@@ -91,8 +90,7 @@ class JustjoinSpider(scrapy.Spider):
 
                     if not salary:
                         continue
-
-                    # Місто
+                    
                     city = "Remote" if "remote" in link.lower() else "N/A"
                     cities_map = {
                         "warszawa": "Warszawa",
@@ -110,7 +108,6 @@ class JustjoinSpider(scrapy.Spider):
 
                     jobs_collected[link] = True
 
-                    # Повертаємо JobItem (не dict!)
                     yield JobItem(
                         title=title,
                         city=city,
@@ -139,6 +136,5 @@ class JustjoinSpider(scrapy.Spider):
                 break
 
     def closed(self, reason):
-        """Закриваємо Selenium коли spider завершує роботу"""
         self.driver.quit()
         self.logger.info("Selenium browser closed.")

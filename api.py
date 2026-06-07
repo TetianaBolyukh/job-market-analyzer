@@ -5,7 +5,6 @@ import psycopg2.extras
 
 app = FastAPI(title="Job Market API")
 
-# Дозволяємо запити з фронтенду
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -36,12 +35,12 @@ def get_jobs(
 
     if city:
         cursor.execute(
-            """SELECT * FROM jobs WHERE LOWER(city) = LOWER(%s) AND created_at >= NOW() - INTERVAL '30 days' LIMIT %s""",
+            """SELECT * FROM jobs WHERE LOWER(city) = LOWER(%s) AND created_at >= NOW() - INTERVAL '60 days' LIMIT %s""",
             (city, limit)
         )
     else:
         cursor.execute(
-            """SELECT * FROM jobs WHERE created_at >= NOW() - INTERVAL '30 days' LIMIT %s""", 
+            """SELECT * FROM jobs WHERE created_at >= NOW() - INTERVAL '60 days' LIMIT %s""", 
             (limit,)
         )
 
@@ -56,33 +55,34 @@ def get_stats():
     conn = get_db()
     cursor = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
-    # Кількість вакансій по містах
     cursor.execute("""
         SELECT city, COUNT(*) as count
         FROM jobs
         WHERE city != 'N/A'
-        AND created_at >= NOW() - INTERVAL '30 days'
+        AND created_at >= NOW() - INTERVAL '60 days'
         GROUP BY city
         ORDER BY count DESC
     """)
     by_city = cursor.fetchall()
 
-    # Топ посад
     cursor.execute("""
-        SELECT title, COUNT(*) as count
+        SELECT 
+            title, 
+        COUNT(*) as count,
+        ROUND(AVG(salary_avg)) as avg_salary
         FROM jobs
-        WHERE created_at >= NOW() - INTERVAL '30 days'
+        WHERE salary_avg IS NOT NULL
+        AND created_at >= NOW() - INTERVAL '60 days'
         GROUP BY title
-        ORDER BY count DESC
+        ORDER BY avg_salary DESC
         LIMIT 10
     """)
     top_titles = cursor.fetchall()
 
-    # Загальна кількість
     cursor.execute("""
         SELECT COUNT(*) as total 
         FROM jobs
-        WHERE created_at >= NOW() - INTERVAL '30 days'
+        WHERE created_at >= NOW() - INTERVAL '60 days'
     """)
     total = cursor.fetchone()
 
@@ -111,7 +111,7 @@ def salary_by_city():
         WHERE salary_avg IS NOT NULL
             AND city != 'N/A'
             AND city != 'Remote'
-            AND created_at >= NOW() - INTERVAL '30 days'
+            AND created_at >= NOW() - INTERVAL '60 days'
         GROUP BY city
         ORDER BY avg_salary DESC
     """)

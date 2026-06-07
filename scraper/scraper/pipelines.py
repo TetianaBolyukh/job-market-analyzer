@@ -17,7 +17,6 @@ def normalize_salary(salary_str):
     if not salary_str or salary_str == "No salary info":
         return None, None, None
 
-    # Витягуємо всі числа з рядка
     numbers = re.findall(r'\d[\d\s]+', salary_str)
     numbers = [int(n.replace(' ', '')) for n in numbers if n.strip()]
 
@@ -26,7 +25,6 @@ def normalize_salary(salary_str):
 
     salary_from, salary_to = numbers[0], numbers[1]
 
-    # Якщо погодинна — конвертуємо в місячну (160 год/місяць)
     if 'PLN/h' in salary_str:
         salary_from = salary_from * 160
         salary_to = salary_to * 160
@@ -39,7 +37,6 @@ def normalize_salary(salary_str):
 class JobPipeline:
 
     def open_spider(self, spider):
-        """Підключення до БД коли spider стартує"""
         self.conn = psycopg2.connect(
             host="localhost",
             port=5432,
@@ -49,7 +46,6 @@ class JobPipeline:
         )
         self.cursor = self.conn.cursor()
 
-        # Додати нові колонки якщо не існують
         self.cursor.execute("""
             ALTER TABLE jobs 
             ADD COLUMN IF NOT EXISTS salary_from INTEGER,
@@ -60,21 +56,17 @@ class JobPipeline:
         spider.logger.info("Pipeline: Connected to PostgreSQL")
 
     def close_spider(self, spider):
-        """Закрити підключення коли spider завершує роботу"""
         self.conn.commit()
         self.cursor.close()
         self.conn.close()
         spider.logger.info("Pipeline: Disconnected from PostgreSQL")
 
     def process_item(self, item, spider):
-        """Обробка кожної вакансії"""
 
-        # Уніфікуємо зарплату
         salary_from, salary_to, salary_avg = normalize_salary(
             item.get('salary_raw', '')
         )
 
-        # Зберігаємо в БД
         try:
             self.cursor.execute("""
                 INSERT INTO jobs 

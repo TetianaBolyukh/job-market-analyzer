@@ -1,11 +1,9 @@
 import psycopg2
 import json
 
-# Завантажити JSON з вакансіями
 with open("justjoin_output.json", "r", encoding="utf-8") as f:
     jobs = json.load(f)
 
-# Підключення до БД
 conn = psycopg2.connect(
     host="localhost",
     port=5432,
