@@ -14,3 +14,4 @@ class JobItem(scrapy.Item):
     salary_avg = scrapy.Field()    
     url = scrapy.Field()
     source = scrapy.Field()
+    experience = scrapy.Field()

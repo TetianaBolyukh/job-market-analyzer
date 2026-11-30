@@ -115,9 +115,29 @@ def salary_by_city():
         GROUP BY city
         ORDER BY avg_salary DESC
     """)
-
     results = cursor.fetchall()
     cursor.close()
     conn.close()
 
     return {"salary_by_city": [dict(r) for r in results]}
+
+@app.get("/salary-by-experience")
+def salary_by_experience():
+    conn = get_db()
+    cursor = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    cursor.execute("""
+        SELECT 
+            experience,
+            COUNT(*) as job_count,
+            ROUND(AVG(salary_avg)) as avg_salary
+        FROM jobs
+        WHERE salary_avg IS NOT NULL
+            AND experience != 'Unspecified'
+            AND created_at >= NOW() - INTERVAL '60 days'
+        GROUP BY experience
+        ORDER BY avg_salary ASC
+    """)
+    results = cursor.fetchall()
+    cursor.close()
+    conn.close()
+    return {"salary_by_experience": [dict(r) for r in results]}

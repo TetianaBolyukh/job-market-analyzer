@@ -130,6 +130,12 @@
             color: #444;
         }
 
+        .salary-insight {
+            font-size: 0.9rem;
+            line-height: 1.6;
+            color: #555;
+        }
+
         canvas {
             max-width: 100% !important;
         }
@@ -256,7 +262,7 @@
 
     <header>
         <h1>Job Market Analyzer</h1>
-        <p>Data & Analytics job offers in Poland — last 30 days</p>
+        <p>Data & Analytics job offers in Poland</p>
     </header>
 
     <div class="container">
@@ -280,21 +286,22 @@
         <!-- Salary chart -->
         <div class="card">
             <h2> <img class="icon-salary" style="display:inline;" src="images/salary-removebg-preview.png" />
-                Average Monthly Salary by City (PLN)
+                Average monthly salary by city (PLN)
             </h2>
             <canvas id="salaryChart"></canvas>
         </div>
+        <div id="salaryInsight" class="card salary-insight"></div>
 
         <!-- City + Titles charts -->
         <div class="charts-grid">
             <div class="card">
                 <h2><img class="icon-city" style="display:inline;" src="images/city-removebg-preview.png" /> 
-                    Jobs by City</h2>
+                    Jobs by city</h2>
                 <canvas id="cityChart"></canvas>
             </div>
             <div class="card">
                 <h2><img class="icon-job" style="display:inline;" src="images/job.png" />  
-                    Top Job Titles</h2>
+                    Top job positions</h2>
                 <canvas id="titlesChart"></canvas>
             </div>
         </div>
@@ -302,7 +309,7 @@
         <!-- Jobs table (collapsible) -->
         <div class="card">
             <div class="toggle-header" onclick="toggleJobs()">
-                <h2>🔍 Browse Job Offers</h2>
+                <h2>🔍 Browse job offers</h2>
                 <span class="toggle-icon" id="toggleIcon">▶</span>
             </div>
 
@@ -374,25 +381,39 @@
                 });
 
                 const top8 = data.top_titles.slice(0, 8);
+                const shortenLabel = label => label.length > 24 ? `${label.slice(0, 24)}...` : label;
                 new Chart(document.getElementById("titlesChart"), {
-                    type: "doughnut",
+                    type: "bar",
                     data: {
-                        labels: top8.map(t => t.title),
+                        labels: top8.map(t => shortenLabel(t.title)),
                         datasets: [{
+                            label: "Average salary",
                             data: top8.map(t => t.avg_salary),
                             backgroundColor: ["#e5def0", "#d6eddb", "#f6f0d8", "#ffcfc2", "#d6fff0", "#e6f2fe", "#e5def0", "#f6f0d8"],
+                            borderRadius: 6,
                         }]
                     },
                     options: {
+                        indexAxis: "y",
                         responsive: true,
                         maintainAspectRatio: false,
                         plugins: {
-                            legend: {
-                                position: "right",
-                                labels: {
-                                    font: { size: 10, family: 'Poppins' },
-                                    boxWidth: 12,
-                                    padding: 8
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    title: items => top8[items[0].dataIndex].title,
+                                    label: item => `Average salary: ${item.parsed.x.toLocaleString()} PLN`
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                beginAtZero: true,
+                                ticks: { callback: value => value.toLocaleString() + " PLN" }
+                            },
+                            y: {
+                                ticks: {
+                                    font: { size: 10, family: 'Poppins' }
                                 }
                             }
                         }
@@ -407,8 +428,16 @@
         async function loadSalaryByCity() {
             try {
                 const res = await fetch(`${API}/salary-by-city`);
+                if (!res.ok) {
+                    throw new Error(`API returned ${res.status}`);
+                }
                 const data = await res.json();
-                const cities = data.salary_by_city;
+                const cities = data?.salary_by_city;
+
+                if (!Array.isArray(cities) || cities.length === 0) {
+                    document.getElementById("salaryInsight").textContent = "No salary data available.";
+                    return;
+                }
 
                 new Chart(document.getElementById("salaryChart"), {
                     type: "bar",
@@ -433,6 +462,11 @@
                         }
                     }
                 });
+                const best = cities[0];
+                const worst = cities[cities.length-1];
+                const diff = best.avg_salary - worst.avg_salary;
+                document.getElementById("salaryInsight").innerHTML = 
+                    `${best.city} offers the highest average salary (${best.avg_salary.toLocaleString()} PLN/month),  which is ${diff.toLocaleString()} PLN more than in ${worst.city} (${worst.avg_salary.toLocaleString()} PLN/month)`;
             } catch (e) {
                 console.error("Error loading salary data:", e);
             }

@@ -13,7 +13,6 @@ import re
 
 
 def normalize_salary(salary_str):
-    """Convert all salaries to monthly PLN"""
     if not salary_str or salary_str == "No salary info":
         return None, None, None
 
@@ -45,14 +44,6 @@ class JobPipeline:
             password="password123"
         )
         self.cursor = self.conn.cursor()
-
-        self.cursor.execute("""
-            ALTER TABLE jobs 
-            ADD COLUMN IF NOT EXISTS salary_from INTEGER,
-            ADD COLUMN IF NOT EXISTS salary_to INTEGER,
-            ADD COLUMN IF NOT EXISTS salary_avg INTEGER;
-        """)
-        self.conn.commit()
         spider.logger.info("Pipeline: Connected to PostgreSQL")
 
     def close_spider(self, spider):

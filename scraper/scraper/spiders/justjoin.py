@@ -18,7 +18,6 @@ class JustjoinSpider(scrapy.Spider):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        # Ініціалізуємо Selenium
         chrome_options = Options()
         chrome_options.add_argument('--no-sandbox')
         chrome_options.add_argument('--disable-blink-features=AutomationControlled')
@@ -33,7 +32,6 @@ class JustjoinSpider(scrapy.Spider):
         )
 
     def parse(self, response):
-        """Selenium збирає дані, Spider передає їх в Pipeline"""
         self.logger.info("Opening justjoin.it with Selenium...")
         self.driver.get("https://justjoin.it/all-locations/data")
         time.sleep(6)
@@ -61,7 +59,6 @@ class JustjoinSpider(scrapy.Spider):
                     if not link or link in jobs_collected:
                         continue
 
-                    # Назва посади
                     try:
                         title = card.find_element(By.TAG_NAME, "h3").text.strip()
                     except:
@@ -76,7 +73,6 @@ class JustjoinSpider(scrapy.Spider):
                     if not any(kw in title.lower() for kw in keywords):
                         continue
 
-                    # Зарплата
                     salary = None
                     try:
                         spans = card.find_elements(By.TAG_NAME, "span")
@@ -105,13 +101,14 @@ class JustjoinSpider(scrapy.Spider):
                         if key in link.lower():
                             city = value
                             break
-
+                    
                     jobs_collected[link] = True
 
                     yield JobItem(
                         title=title,
                         city=city,
                         salary_raw=salary,
+                        experience=experience,
                         url=link,
                         source="justjoin.it"
                     )
@@ -131,8 +128,8 @@ class JustjoinSpider(scrapy.Spider):
                 no_new_count = 0
                 last_count = current_count
 
-            if current_count >= 200:
-                self.logger.info("Reached 200 jobs, stopping.")
+            if current_count >= 500:
+                self.logger.info("Reached 500 jobs, stopping.")
                 break
 
     def closed(self, reason):
