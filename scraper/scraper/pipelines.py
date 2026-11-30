@@ -24,9 +24,20 @@ def normalize_salary(salary_str):
 
     salary_from, salary_to = numbers[0], numbers[1]
 
+    if len(numbers) == 1:
+        numbers = numbers * 2
+
     if 'PLN/h' in salary_str:
-        salary_from = salary_from * 160
-        salary_to = salary_to * 160
+        factor = 160
+    elif 'PLN/day' in salary_str:
+        factor = 20
+    elif 'PLN/year' in salary_str:
+        factor = 1 / 12
+    else:
+        factor = 1
+
+    salary_from = int(salary_from * factor)
+    salary_to = int(salary_to * factor)
 
     salary_avg = (salary_from + salary_to) // 2
 

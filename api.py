@@ -35,12 +35,12 @@ def get_jobs(
 
     if city:
         cursor.execute(
-            """SELECT * FROM jobs WHERE LOWER(city) = LOWER(%s) AND created_at >= NOW() - INTERVAL '60 days' LIMIT %s""",
+            """SELECT * FROM jobs WHERE LOWER(city) = LOWER(%s) AND created_at >= NOW() - INTERVAL '365 days' LIMIT %s""",
             (city, limit)
         )
     else:
         cursor.execute(
-            """SELECT * FROM jobs WHERE created_at >= NOW() - INTERVAL '60 days' LIMIT %s""", 
+            """SELECT * FROM jobs WHERE created_at >= NOW() - INTERVAL '365 days' LIMIT %s""", 
             (limit,)
         )
 
@@ -59,7 +59,7 @@ def get_stats():
         SELECT city, COUNT(*) as count
         FROM jobs
         WHERE city != 'N/A'
-        AND created_at >= NOW() - INTERVAL '60 days'
+        AND created_at >= NOW() - INTERVAL '365 days'
         GROUP BY city
         ORDER BY count DESC
     """)
@@ -72,7 +72,7 @@ def get_stats():
         ROUND(AVG(salary_avg)) as avg_salary
         FROM jobs
         WHERE salary_avg IS NOT NULL
-        AND created_at >= NOW() - INTERVAL '60 days'
+        AND created_at >= NOW() - INTERVAL '365 days'
         GROUP BY title
         ORDER BY avg_salary DESC
         LIMIT 10
@@ -82,7 +82,7 @@ def get_stats():
     cursor.execute("""
         SELECT COUNT(*) as total 
         FROM jobs
-        WHERE created_at >= NOW() - INTERVAL '60 days'
+        WHERE created_at >= NOW() - INTERVAL '365 days'
     """)
     total = cursor.fetchone()
 
@@ -111,7 +111,7 @@ def salary_by_city():
         WHERE salary_avg IS NOT NULL
             AND city != 'N/A'
             AND city != 'Remote'
-            AND created_at >= NOW() - INTERVAL '60 days'
+            AND created_at >= NOW() - INTERVAL '365 days'
         GROUP BY city
         ORDER BY avg_salary DESC
     """)
@@ -121,23 +121,3 @@ def salary_by_city():
 
     return {"salary_by_city": [dict(r) for r in results]}
 
-@app.get("/salary-by-experience")
-def salary_by_experience():
-    conn = get_db()
-    cursor = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
-    cursor.execute("""
-        SELECT 
-            experience,
-            COUNT(*) as job_count,
-            ROUND(AVG(salary_avg)) as avg_salary
-        FROM jobs
-        WHERE salary_avg IS NOT NULL
-            AND experience != 'Unspecified'
-            AND created_at >= NOW() - INTERVAL '60 days'
-        GROUP BY experience
-        ORDER BY avg_salary ASC
-    """)
-    results = cursor.fetchall()
-    cursor.close()
-    conn.close()
-    return {"salary_by_experience": [dict(r) for r in results]}

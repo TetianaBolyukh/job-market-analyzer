@@ -1,6 +1,6 @@
 #!/bin/bash
-
-PROJECT_DIR="/Users/tetianabolyukh/Documents/job-market-analyzer"
+export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
+PROJECT_DIR="/Users/tetianabolyukh/Library/CloudStorage/OneDrive-uek.krakow.pl/Dokumenty/job-market-analyzer"
 LOG_FILE="$PROJECT_DIR/scraper.log"
 
 echo "$(date): Starting scraper..." >> $LOG_FILE
